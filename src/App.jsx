@@ -1,8 +1,31 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { ARTICLES } from "./articles.js";
 
 const PUBLISHED_WRITING = ARTICLES.filter(a => a.section === "writing" && a.status === "published");
 const INSIGHTS = ARTICLES.filter(a => a.section === "insights");
+
+/* Analytics: manual Vercel pageviews for hash routes (auto-track disabled in index.html).
+   No names, emails, or organisation details are ever sent. */
+function vaTrack(name, data) {
+  if (typeof window !== "undefined" && typeof window.va === "function") {
+    window.va("event", data ? { name, data } : { name });
+  }
+}
+function vaPageview(path) {
+  if (typeof window !== "undefined" && typeof window.va === "function") {
+    window.va("pageview", { route: path, path });
+  }
+}
+function initialRoute() {
+  if (typeof window === "undefined") return { screen: "home", articleId: null };
+  const h = window.location.hash;
+  const m = h.match(/^#\/(writing|insights)\/([\w-]+)/);
+  if (m && ARTICLES.some(a => a.id === m[2] && a.section === m[1])) return { screen: "article", articleId: m[2] };
+  if (h === "#/writing") return { screen: "writing", articleId: null };
+  if (h === "#/insights") return { screen: "insights", articleId: null };
+  return { screen: "home", articleId: null };
+}
+
 
 /* ─────────────────────────────────────────────────────────────
    ADOVIO v3 — McKinsey Design Language
@@ -1217,9 +1240,11 @@ function ConfirmationScreen({ data, onRestart, onOther }) {
    APP
 ══════════════════════════════════════════════════════════ */
 export default function App() {
-  const [screen, setScreen]           = useState("home");
+  const [initial]                     = useState(initialRoute);
+  const [screen, setScreen]           = useState(initial.screen);
   const [type, setType]               = useState(null);
-  const [articleId, setArticleId]     = useState(null);
+  const [articleId, setArticleId]     = useState(initial.articleId);
+  const lastTrackedPath               = useRef(null);
   const [context, setContext]         = useState({ orgName:"", role:"", changeDesc:"", industry:"", size:"" });
   const [answers, setAnswers]         = useState({});
   const [email, setEmail]             = useState("");
@@ -1248,6 +1273,27 @@ export default function App() {
     return ()=>window.removeEventListener("hashchange", applyHash);
   },[]);
 
+
+  // One pageview per distinct virtual path; guard prevents hashchange + click double-fire.
+  useEffect(() => {
+    let path = "/";
+    if (screen === "writing") path = "/writing";
+    else if (screen === "insights") path = "/insights";
+    else if (screen === "article" && articleId) {
+      const a = ARTICLES.find(x => x.id === articleId);
+      path = `/${a && a.section === "insights" ? "insights" : "writing"}/${articleId}`;
+    } else if (["context","questions","email","generating","confirmation"].includes(screen)) {
+      path = `/diagnostic/${type || "unknown"}/${screen}`;
+    }
+    if (lastTrackedPath.current === path) return;
+    lastTrackedPath.current = path;
+    vaPageview(path);
+    if (screen === "article" && articleId) {
+      const a = ARTICLES.find(x => x.id === articleId);
+      vaTrack("article_view", { article_id: articleId, section: a ? a.section : "unknown", path });
+    }
+  }, [screen, articleId, type]);
+
   const goHome = () => { setScreen("home"); window.location.hash = ""; document.title = "Adovio — Change Intelligence Platform"; window.scrollTo(0,0); };
   const goWriting = (id) => {
     if (id) { openArticle(id); return; }
@@ -1263,12 +1309,14 @@ export default function App() {
   const openArticle = (id) => { setArticleId(id); setScreen("article"); const a = ARTICLES.find(x=>x.id===id); window.location.hash = `#/${a && a.section === "insights" ? "insights" : "writing"}/${id}`; if (a) document.title = `${a.title} — ${a.section === "insights" ? "Insights" : "The Adoption Gap"}`; window.scrollTo(0,0); };
 
   const resetFor = (t) => {
+    vaTrack("diagnostic_start", { diagnostic_type: t });
     setType(t); setAnswers({});
     setContext({ orgName:"", role:"", changeDesc:"", industry:"", size:"" });
     setEmail(""); setName(""); setScreen("context"); window.scrollTo(0,0);
   };
 
   const handleGenerate = async () => {
+    vaTrack("diagnostic_submit", { diagnostic_type: type || "unknown" });
     setScreen("generating"); window.scrollTo(0,0);
     const questions = type==="change"?CHANGE_Qs:AI_Qs;
     const overall   = avg(answers,questions);
