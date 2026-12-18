@@ -1,6 +1,9 @@
 import { useState, useEffect } from "react";
 import { ARTICLES } from "./articles.js";
 
+const PUBLISHED_WRITING = ARTICLES.filter(a => a.section === "writing" && a.status === "published");
+const INSIGHTS = ARTICLES.filter(a => a.section === "insights");
+
 /* ─────────────────────────────────────────────────────────────
    ADOVIO v3 — McKinsey Design Language
    Sharp · Authoritative · Data-forward · Zero emoji
@@ -183,6 +186,8 @@ const CSS = `
   }
   @media (max-width:640px) {
     .navhide { display:none !important; }
+    .insights-card { grid-template-columns:1fr !important; }
+    .insights-card img { min-height:0 !important; aspect-ratio:1200/630; }
   }
 `;
 
@@ -451,7 +456,7 @@ function WritingScreen({ onOpen }) {
 
       <section style={{ padding: "64px 32px", maxWidth: 1100, margin: "0 auto" }}>
         <div style={{ display: "grid", gap: 1, background: T.rule, border: `1px solid ${T.rule}` }}>
-          {ARTICLES.map((a, i) => (
+          {PUBLISHED_WRITING.map((a, i) => (
             <button key={a.id} onClick={() => onOpen(a.id)}
               style={{ background: T.white, padding: "32px 36px", textAlign: "left", display: "grid", gridTemplateColumns: "1fr auto", gap: 24, alignItems: "center", transition: "background .2s", animation: `fadeUp .5s ${i * .08}s both` }}
               onMouseEnter={e => e.currentTarget.style.background = T.paper}
@@ -477,33 +482,126 @@ function WritingScreen({ onOpen }) {
   );
 }
 
+
+/* ═══════════════════════════════════════════════════════════
+   INSIGHTS INDEX
+══════════════════════════════════════════════════════════ */
+function InsightsScreen({ onOpen }) {
+  return (
+    <div>
+      <section style={{ background: T.char, padding: "72px 32px 64px", position: "relative", overflow: "hidden" }}>
+        <div style={{ position: "absolute", inset: 0, backgroundImage: `linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px)`, backgroundSize: "48px 48px" }} />
+        <div style={{ position: "relative", zIndex: 1, maxWidth: 1100, margin: "0 auto" }}>
+          <div className="fu" style={{ marginBottom: 18 }}><Tag color="rgba(255,255,255,.55)" bg="rgba(255,255,255,.06)">Insights</Tag></div>
+          <h1 className="fu1" style={{ fontSize: "clamp(30px,4.4vw,52px)", fontWeight: 800, color: T.white, letterSpacing: -1.2, lineHeight: 1.1, marginBottom: 16 }}>
+            Insights
+          </h1>
+          <p className="fu2" style={{ fontSize: 15, color: "rgba(255,255,255,.55)", lineHeight: 1.75, maxWidth: 560 }}>
+            Longer pieces on AI adoption, agent governance, and making change stick.
+          </p>
+        </div>
+      </section>
+
+      <section style={{ padding: "64px 32px", maxWidth: 1100, margin: "0 auto" }}>
+        <div style={{ display: "grid", gap: 1, background: T.rule, border: `1px solid ${T.rule}` }}>
+          {INSIGHTS.map((a, i) => (
+            <button key={a.id} onClick={() => onOpen(a.id)}
+              style={{ background: T.white, padding: 0, textAlign: "left", display: "grid", gridTemplateColumns: "minmax(0,1.05fr) minmax(0,.95fr)", gap: 0, alignItems: "stretch", transition: "background .2s", animation: `fadeUp .5s ${i * .08}s both`, overflow: "hidden" }}
+              className="insights-card"
+              onMouseEnter={e => e.currentTarget.style.background = T.paper}
+              onMouseLeave={e => e.currentTarget.style.background = T.white}
+            >
+              {a.hero && <img src={a.hero} alt={a.heroAlt || ""} style={{ width: "100%", height: "100%", minHeight: 220, objectFit: "cover", display: "block" }} />}
+              <div style={{ padding: "32px 36px", alignSelf: "center", minWidth: 0 }}>
+                <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 12, flexWrap: "wrap" }}>
+                  {a.status === "draft" && <Tag color={T.amber} bg={T.amberL}>Draft · Unpublished</Tag>}
+                  <span style={{ fontSize: 11, color: T.muted }}>{a.read}</span>
+                </div>
+                <div style={{ fontSize: 23, fontWeight: 800, color: T.ink, letterSpacing: -.4, marginBottom: 10, lineHeight: 1.25 }}>{a.title}</div>
+                <p style={{ fontSize: 13.5, color: T.mid, lineHeight: 1.7 }}>{a.excerpt}</p>
+                <div style={{ marginTop: 18, fontSize: 12, fontWeight: 700, letterSpacing: .8, textTransform: "uppercase", color: T.sage }}>Read article →</div>
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 /* ═══════════════════════════════════════════════════════════
    ARTICLE
 ══════════════════════════════════════════════════════════ */
 function ArticleScreen({ article, onBack, onOpen, onStart }) {
-  const idx = ARTICLES.findIndex(a => a.id === article.id);
-  const next = ARTICLES[(idx + 1) % ARTICLES.length];
+  const siblings = ARTICLES.filter(a => a.section === article.section && a.status === article.status);
+  const idx = siblings.findIndex(a => a.id === article.id);
+  const next = siblings.length > 1 ? siblings[(idx + 1) % siblings.length] : null;
+  const isInsights = article.section === "insights";
+  const isDraft = article.status === "draft";
   return (
     <div>
       <article style={{ maxWidth: 700, margin: "0 auto", padding: "64px 24px 24px" }}>
         <button onClick={onBack} style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", color: T.muted, marginBottom: 28, transition: "color .15s" }}
           onMouseEnter={e => e.currentTarget.style.color = T.char}
           onMouseLeave={e => e.currentTarget.style.color = T.muted}
-        >← All writing</button>
+        >← {isInsights ? "All insights" : "All writing"}</button>
         <div className="fu" style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 16 }}>
-          <Tag>The Adoption Gap</Tag>
-          <span className="mono" style={{ fontSize: 10.5, color: T.muted, letterSpacing: 1 }}>{article.date.toUpperCase()} · {article.read.toUpperCase()}</span>
+          <Tag>{isInsights ? "Insights" : "The Adoption Gap"}</Tag>
+          {isDraft && <Tag color={T.amber} bg={T.amberL}>Draft · Unpublished</Tag>}
+          <span className="mono" style={{ fontSize: 10.5, color: T.muted, letterSpacing: 1 }}>{isDraft ? article.read.toUpperCase() : `${article.date.toUpperCase()} · ${article.read.toUpperCase()}`}</span>
         </div>
         <h1 className="fu1" style={{ fontSize: "clamp(28px,4vw,44px)", fontWeight: 800, letterSpacing: -1, lineHeight: 1.12, marginBottom: 14 }}>{article.title}</h1>
-        <p className="fu2" style={{ fontSize: 16, color: T.mid, lineHeight: 1.7, marginBottom: 40, paddingBottom: 32, borderBottom: `1px solid ${T.rule}` }}>{article.excerpt}</p>
+        <p className="fu2" style={{ fontSize: 16, color: T.mid, lineHeight: 1.7, marginBottom: 18 }}>{article.excerpt}</p>
+        {article.author && <p style={{ fontSize: 13, color: T.muted, marginBottom: 28 }}>By {article.author}</p>}
+        {isDraft && (
+          <div role="note" style={{ border: `1px solid ${T.amber}55`, background: T.amberL, color: T.amber, padding: "12px 16px", fontSize: 12.5, fontWeight: 700, letterSpacing: .4, marginBottom: 28 }}>
+            Draft, unpublished. Parked in Insights for review.
+          </div>
+        )}
+        {article.hero && (
+          <figure style={{ margin: "0 0 40px", paddingBottom: 32, borderBottom: `1px solid ${T.rule}` }}>
+            <img src={article.hero} alt={article.heroAlt || ""} style={{ width: "100%", height: "auto", display: "block" }} />
+          </figure>
+        )}
 
         <div className="fu3">
           {article.blocks.map((b, i) => {
             if (b.h) return <h2 key={i} style={{ fontSize: 20, fontWeight: 800, letterSpacing: -.3, margin: "36px 0 14px", color: T.ink }}>{b.h}</h2>;
             if (b.q) return <blockquote key={i} style={{ borderLeft: `3px solid ${T.sage}`, paddingLeft: 20, margin: "28px 0", fontSize: 17, fontWeight: 600, color: T.char, lineHeight: 1.6, letterSpacing: -.2 }}>{b.q}</blockquote>;
+            if (b.img) return (
+              <figure key={i} style={{ margin: "28px 0 32px" }}>
+                <img src={b.img} alt={b.alt || ""} style={{ width: "100%", maxWidth: "100%", height: "auto", display: "block" }} />
+              </figure>
+            );
+            if (b.ol) return (
+              <ol key={i} start={b.start || 1} style={{ margin: "0 0 20px", paddingLeft: 24 }}>
+                {b.ol.map((item, j) => <li key={j} style={{ fontSize: 15.5, color: T.body, lineHeight: 1.85, marginBottom: 12, paddingLeft: 4 }}>{rich(item)}</li>)}
+              </ol>
+            );
+            if (b.ul) return (
+              <ul key={i} style={{ margin: "0 0 24px", paddingLeft: 22 }}>
+                {b.ul.map((item, j) => <li key={j} style={{ fontSize: 15.5, color: T.body, lineHeight: 1.8, marginBottom: 10, paddingLeft: 4 }}>{rich(item)}</li>)}
+              </ul>
+            );
             return <p key={i} style={{ fontSize: 15.5, color: T.body, lineHeight: 1.85, marginBottom: 20 }}>{rich(b.p)}</p>;
           })}
         </div>
+
+        {article.sources && (
+          <section style={{ marginTop: 48, paddingTop: 28, borderTop: `1px solid ${T.rule}` }}>
+            <h2 style={{ fontSize: 18, fontWeight: 800, letterSpacing: -.3, marginBottom: 16, color: T.ink }}>Sources</h2>
+            <ol style={{ paddingLeft: 22 }}>
+              {article.sources.map((src, i) => (
+                <li key={i} style={{ fontSize: 13.5, color: T.mid, lineHeight: 1.75, marginBottom: 12, paddingLeft: 4, overflowWrap: "anywhere" }}>
+                  <a href={src.url} target="_blank" rel="noreferrer" style={{ color: T.char, textDecoration: "underline", textUnderlineOffset: 3 }}>{src.label}</a>
+                  {": "}
+                  <a href={src.url} target="_blank" rel="noreferrer" style={{ color: T.sage, textDecoration: "underline", textUnderlineOffset: 3 }}>{src.url}</a>
+                  {src.note && <> ({src.note}: <a href={src.noteUrl} target="_blank" rel="noreferrer" style={{ color: T.sage, textDecoration: "underline", textUnderlineOffset: 3 }}>{src.noteUrl}</a>)</>}
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
 
         <div style={{ marginTop: 48, paddingTop: 28, borderTop: `1px solid ${T.rule}`, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", color: T.muted }}>Written by</div>
@@ -521,7 +619,7 @@ function ArticleScreen({ article, onBack, onOpen, onStart }) {
           <PrimaryBtn small onClick={() => onStart("ai")}>Take the diagnostic</PrimaryBtn>
         </div>
 
-        {ARTICLES.length > 1 && (
+        {next && (
           <button onClick={() => onOpen(next.id)} style={{ width: "100%", textAlign: "left", marginTop: 16, border: `1px solid ${T.rule}`, background: T.white, padding: "24px 28px", transition: "background .2s" }}
             onMouseEnter={e => e.currentTarget.style.background = T.paper}
             onMouseLeave={e => e.currentTarget.style.background = T.white}
@@ -532,7 +630,7 @@ function ArticleScreen({ article, onBack, onOpen, onStart }) {
         )}
       </div>
 
-      <SignupBand/>
+      {!isDraft && <SignupBand/>}
     </div>
   );
 }
@@ -542,7 +640,7 @@ function ArticleScreen({ article, onBack, onOpen, onStart }) {
 ══════════════════════════════════════════════════════════ */
 function HomeScreen({ onStart, onWriting }) {
   const [sample, setSample] = useState(false);
-  const latest = ARTICLES.slice(0, 2);
+  const latest = PUBLISHED_WRITING.slice(0, 2);
   return (
     <div>
       <SampleModal open={sample} onClose={()=>setSample(false)} onStart={()=>{setSample(false);onStart("change");}}/>
@@ -1135,14 +1233,15 @@ export default function App() {
     return()=>document.head.removeChild(s);
   },[]);
 
-  // Deep links: #/writing and #/writing/<id>
+  // Deep links: #/writing, #/writing/<id>, #/insights, #/insights/<id>
   useEffect(()=>{
     const applyHash = () => {
       const h = window.location.hash;
-      const m = h.match(/^#\/writing\/([\w-]+)/);
-      if (m && ARTICLES.some(a=>a.id===m[1])) { setArticleId(m[1]); setScreen("article"); window.scrollTo(0,0); }
+      const m = h.match(/^#\/(writing|insights)\/([\w-]+)/);
+      if (m && ARTICLES.some(a=>a.id===m[2] && a.section===m[1])) { setArticleId(m[2]); setScreen("article"); window.scrollTo(0,0); }
       else if (h === "#/writing") { setScreen("writing"); window.scrollTo(0,0); }
-      else if (h === "" || h === "#" || h === "#/") { setScreen(s => (s === "writing" || s === "article") ? "home" : s); }
+      else if (h === "#/insights") { setScreen("insights"); window.scrollTo(0,0); }
+      else if (h === "" || h === "#" || h === "#/") { setScreen(s => (s === "writing" || s === "insights" || s === "article") ? "home" : s); }
     };
     applyHash();
     window.addEventListener("hashchange", applyHash);
@@ -1156,7 +1255,12 @@ export default function App() {
     document.title = "The Adoption Gap — Adovio";
     window.scrollTo(0,0);
   };
-  const openArticle = (id) => { setArticleId(id); setScreen("article"); window.location.hash = `#/writing/${id}`; const a = ARTICLES.find(x=>x.id===id); if (a) document.title = `${a.title} — The Adoption Gap`; window.scrollTo(0,0); };
+  const goInsights = () => {
+    setScreen("insights"); window.location.hash = "#/insights";
+    document.title = "Insights — Adovio";
+    window.scrollTo(0,0);
+  };
+  const openArticle = (id) => { setArticleId(id); setScreen("article"); const a = ARTICLES.find(x=>x.id===id); window.location.hash = `#/${a && a.section === "insights" ? "insights" : "writing"}/${id}`; if (a) document.title = `${a.title} — ${a.section === "insights" ? "Insights" : "The Adoption Gap"}`; window.scrollTo(0,0); };
 
   const resetFor = (t) => {
     setType(t); setAnswers({});
@@ -1205,9 +1309,13 @@ export default function App() {
           Adovio
         </button>
         <div style={{ display:"flex", gap:6, alignItems:"center" }}>
-          <button onClick={goWriting} className="navhide" style={{ padding:"7px 14px", fontSize:11.5, fontWeight:700, letterSpacing:.6, textTransform:"uppercase", color:screen==="writing"||screen==="article"?T.char:T.mid, transition:"color .15s" }}
+          <button onClick={goInsights} style={{ padding:"7px 10px", fontSize:11.5, fontWeight:700, letterSpacing:.6, textTransform:"uppercase", color:screen==="insights"||(screen==="article" && ARTICLES.find(a=>a.id===articleId)?.section==="insights")?T.char:T.mid, transition:"color .15s" }}
             onMouseEnter={e=>e.currentTarget.style.color=T.char}
-            onMouseLeave={e=>e.currentTarget.style.color=(screen==="writing"||screen==="article")?T.char:T.mid}
+            onMouseLeave={e=>e.currentTarget.style.color=(screen==="insights"||(screen==="article" && ARTICLES.find(a=>a.id===articleId)?.section==="insights"))?T.char:T.mid}
+          >Insights</button>
+          <button onClick={goWriting} className="navhide" style={{ padding:"7px 14px", fontSize:11.5, fontWeight:700, letterSpacing:.6, textTransform:"uppercase", color:screen==="writing"||(screen==="article" && ARTICLES.find(a=>a.id===articleId)?.section==="writing")?T.char:T.mid, transition:"color .15s" }}
+            onMouseEnter={e=>e.currentTarget.style.color=T.char}
+            onMouseLeave={e=>e.currentTarget.style.color=(screen==="writing"||(screen==="article" && ARTICLES.find(a=>a.id===articleId)?.section==="writing"))?T.char:T.mid}
           >Writing</button>
           <button onClick={()=>resetFor("change")} className="navhide" style={{ padding:"7px 14px", fontSize:11.5, fontWeight:700, letterSpacing:.6, textTransform:"uppercase", color:T.mid, transition:"color .15s" }}
             onMouseEnter={e=>e.currentTarget.style.color=T.char}
@@ -1219,7 +1327,8 @@ export default function App() {
 
       {screen==="home"         && <HomeScreen onStart={resetFor} onWriting={goWriting}/>}
       {screen==="writing"      && <WritingScreen onOpen={openArticle}/>}
-      {screen==="article"      && articleId && <ArticleScreen article={ARTICLES.find(a=>a.id===articleId)} onBack={goWriting} onOpen={openArticle} onStart={resetFor}/>}
+      {screen==="insights"     && <InsightsScreen onOpen={openArticle}/>}
+      {screen==="article"      && articleId && <ArticleScreen article={ARTICLES.find(a=>a.id===articleId)} onBack={ARTICLES.find(a=>a.id===articleId)?.section==="insights" ? goInsights : goWriting} onOpen={openArticle} onStart={resetFor}/>}
       {screen==="context"      && <ContextStep type={type} context={context} setContext={setContext} onNext={()=>{ setScreen("questions"); window.scrollTo(0,0); }} onBack={()=>setScreen("home")}/>}
       {screen==="questions"    && <QuestionsStep type={type} answers={answers} setAnswers={setAnswers} onNext={()=>{ setScreen("email"); window.scrollTo(0,0); }} onBack={()=>setScreen("context")}/>}
       {screen==="email"        && <EmailStep type={type} answers={answers} email={email} setEmail={setEmail} name={name} setName={setName} onNext={handleGenerate} onBack={()=>setScreen("questions")}/>}
